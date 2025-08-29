@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Juego de Ecuaciones por Edad</title>
+  <style>
+    body {
+      font-family: 'Comic Sans MS', sans-serif;
+      text-align: center;
+      background: #f0f8ff;
+      padding-top: 70px;
+      margin: 0;
+    }
+    h1 { font-size: 2em; margin: 10px 0; }
+    #equation { font-size: 3em; margin-top: 30px; color: #2c3e50; }
+    #level { font-size: 1.1em; color: #555; margin: 6px 0 16px; }
+    #answerInput {
+      font-size: 1.4em; padding: 10px; width: 220px; text-align: center;
+    }
+    #submitBtn {
+      font-size: 1em; padding: 10px 20px; margin-left: 10px; cursor: pointer;
+    }
+    #message { margin-top: 14px; font-size: 1.1em; }
+    #ageSelectContainer {
+      position: absolute; top: 12px; right: 12px; font-size: 1em;
+      background: #ffffffcc; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+    #ageSelect { font-size: 1em; padding: 5px; }
+
+    /* Panel flotante crear ecuación */
+    #customContainer {
+      position: fixed; bottom: 16px; right: 16px;
+      width: 120px; height: 44px; background: #0ea5e9; color: #fff;
+      border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.15);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: all .25s ease; overflow: hidden;
+      border: 2px solid #0284c7;
+    }
+    #customContainer.expanded {
+      width: 340px; height: 280px; background: #e8f5ff; color: #0f172a;
+      border-color: #94a3b8; cursor: default;
+    }
+    #customMini { font-weight: 700; }
+    #customContent { display: none; padding: 10px 12px; width: 100%; height: 100%; box-sizing: border-box; }
+    #customContent h3 { margin: 0 0 8px; font-size: 1rem; }
+    #customContent label { font-size: .9rem; font-weight: 600; display: block; margin-top: 6px; }
+    #customContent input, #customContent select, #customContent button, #customContent textarea {
+      width: 100%; margin-top: 4px; padding: 8px; font-size: .95rem;
+      border-radius: 8px; border: 1px solid #cbd5e1; box-sizing: border-box;
+    }
+    #customContent textarea { height: 54px; resize: vertical; }
+    #customMsg { margin-top: 6px; font-size: .9rem; }
+
+    /* Menú desplegable tipos */
+    #typeMenuContainer {
+      position: absolute; top: 12px; left: 12px;
+      background: #ffffffcc; padding: 6px 10px; border-radius: 8px;
+      border: 1px solid #ddd; font-size: 1em;
+    }
+    #typeSelect { font-size: 1em; padding: 5px; }
+  </style>
+</head>
+<body>
+  <div id="ageSelectContainer">
+    Edad:
+    <select id="ageSelect"></select>
+  </div>
+
+  <!-- Nuevo menú desplegable para tipos -->
+  <div id="typeMenuContainer">
+    Tipo:
+    <select id="typeSelect">
+      <option value="todas">Todas</option>
+      <option value="sumaResta">Sumas/Restas</option>
+      <option value="multiDiv">Multiplicación/División</option>
+      <option value="raiz">Raíces</option>
+      <option value="potencia">Potencias</option>
+      <option value="mixtas">Mixtas</option>
+      <option value="personalizadas">Personalizadas</option>
+    </select>
+  </div>
+
+  <h1>Resuelve la ecuación</h1>
+  <div id="equation">😊</div>
+  <div id="level"></div>
+
+  <input type="text" id="answerInput" placeholder="Escribe tu respuesta" />
+  <button id="submitBtn">Responder</button>
+  <div id="message"></div>
+
+  <!-- Panel flotante crear ecuación -->
+  <div id="customContainer" title="Crear ecuación personalizada">
+    <div id="customMini">+ Crear</div>
+    <div id="customContent">
+      <h3>Nueva ecuación (sin resolver)</h3>
+      <label>Enunciado (cualquier texto)</label>
+      <textarea id="customEquation" placeholder="Ej: 12 + 7 = ?  o  x + 3 = 11"></textarea>
+
+      <label>Respuesta correcta (lo que debe escribir el jugador)</label>
+      <input id="customAnswer" type="text" placeholder="Ej: 19  o  8" />
+
+      <label>Edades (Ctrl/Cmd + clic para varias)</label>
+      <select id="ageMultiSelect" multiple size="5"></select>
+
+      <button id="addCustomBtn">Listo</button>
+      <div id="customMsg"></div>
+    </div>
+  </div>
+
+  <script>
+    let level = 1;
+    let correctAnswer = null;
+    let selectedAge = 5;
+    let selectedType = "todas";
+
+    const customEquations = {};
+
+    function getRandomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+    function answersEqual(user, correct) {
+      const u = (user ?? "").toString().trim();
+      const c = (correct ?? "").toString().trim();
+      const uNum = parseFloat(u.replace(',', '.'));
+      const cNum = parseFloat(c.replace(',', '.'));
+      const bothNumeric = !isNaN(uNum) && !isNaN(cNum);
+      if (bothNumeric) return Math.abs(uNum - cNum) < 1e-9;
+      return u.toLowerCase() === c.toLowerCase();
+    }
+
+    const ageSelect = document.getElementById('ageSelect');
+    const equationEl = document.getElementById('equation');
+    const levelEl = document.getElementById('level');
+    const inputEl = document.getElementById('answerInput');
+    const msgEl = document.getElementById('message');
+    const ageMultiSelect = document.getElementById('ageMultiSelect');
+    const typeSelect = document.getElementById('typeSelect');
+
+    for (let i = 5; i <= 18; i++) {
+      const opt = document.createElement('option');
+      opt.value = i; opt.textContent = i;
+      ageSelect.appendChild(opt.cloneNode(true));
+      ageMultiSelect.appendChild(opt);
+    }
+    selectedAge = parseInt(ageSelect.value || 5, 10);
+
+    ageSelect.addEventListener('change', () => { selectedAge = parseInt(ageSelect.value, 10); level = 1; generateEquation(level); });
+    typeSelect.addEventListener('change', () => { selectedType = typeSelect.value; level = 1; generateEquation(level); });
+
+    function generateRandomEquationByAge(age) {
+      if (selectedType === "personalizadas") return null;
+
+      if (selectedType === "sumaResta" || age <= 8) {
+        const a = getRandomInt(1, 20), b = getRandomInt(1, 20);
+        const op = Math.random() > 0.5 ? '+' : '-';
+        return { enunciado: `${a} ${op} ${b} = ?`, respuesta: String(op==='+'?a+b:a-b) };
+      }
+      if (selectedType === "multiDiv" || (age > 8 && age <= 12)) {
+        const a = getRandomInt(2, 10), b = getRandomInt(1, 10);
+        const op = Math.random() > 0.5 ? '×' : '÷';
+        return op==='×'? {enunciado:`${a} × ${b} = ?`, respuesta:String(a*b)}:{enunciado:`${a*b} ÷ ${a} = ?`, respuesta:String(b)};
+      }
+      if (selectedType === "raiz") {
+        const res = getRandomInt(2,10); return {enunciado:`√${res*res} = ?`, respuesta:String(res)};
+      }
+      if (selectedType === "potencia") {
+        const base=getRandomInt(2,5), exp=getRandomInt(2,3);
+        return {enunciado:`${base}^${exp} = ?`, respuesta:String(base**exp)};
+      }
+      if (selectedType === "mixtas" || age>12) {
+        const x=getRandomInt(1,10), b=getRandomInt(1,10), total=x+b;
+        return {enunciado:`x + ${b} = ${total}`, respuesta:String(x)};
+      }
+      return null;
+    }
+
+    function generateEquation(level) {
+      let enunciado="", respuesta="";
+      const customs = customEquations[selectedAge] || [];
+      const useCustom = (selectedType==="personalizadas" || (customs.length>0 && Math.random()<0.5 && selectedType==="todas"));
+
+      if (useCustom && customs.length>0) {
+        const chosen = customs[getRandomInt(0, customs.length-1)];
+        enunciado = chosen.equation; respuesta = chosen.result;
+      } else {
+        const gen = generateRandomEquationByAge(selectedAge);
+        if(gen){ enunciado=gen.enunciado; respuesta=gen.respuesta; }
+        else { enunciado="No hay ecuaciones disponibles"; respuesta=""; }
+      }
+
+      correctAnswer = respuesta;
+      equationEl.textContent = enunciado;
+      levelEl.textContent = `Nivel: ${level} (Edad: ${selectedAge}, Tipo: ${selectedType})`;
+      inputEl.value=""; msgEl.textContent="";
+    }
+
+    document.getElementById('submitBtn').addEventListener('click', () => {
+      const user = inputEl.value;
+      if (answersEqual(user, correctAnswer)) {
+        msgEl.textContent = "¡Correcto!"; msgEl.style.color = "green";
+        level++; setTimeout(()=>generateEquation(level),800);
+      } else { msgEl.textContent = "❌ Incorrecto, vuelve a intentar"; msgEl.style.color = "red"; }
+    });
+    inputEl.addEventListener('keydown', e=>{if(e.key==='Enter')document.getElementById('submitBtn').click();});
+
+    const customContainer = document.getElementById('customContainer');
+    const customMini = document.getElementById('customMini');
+    const customContent = document.getElementById('customContent');
+    const customEquationInput = document.getElementById('customEquation');
+    const customAnswerInput = document.getElementById('customAnswer');
+    const customMsg = document.getElementById('customMsg');
+    const addCustomBtn = document.getElementById('addCustomBtn');
+
+    customContainer.addEventListener('click', (e) => {
+      if (!customContainer.classList.contains('expanded')) {
+        customContainer.classList.add('expanded');
+        customMini.style.display = 'none';
+        customContent.style.display = 'block';
+        e.stopPropagation();
+      }
+    });
+    customContent.addEventListener('click', e=>e.stopPropagation());
+
+    addCustomBtn.addEventListener('click', ()=>{
+      const text=customEquationInput.value.trim();
+      const answ=customAnswerInput.value.trim();
+      const ages=Array.from(ageMultiSelect.selectedOptions).map(o=>parseInt(o.value,10));
+      if(!text){customMsg.style.color='red';customMsg.textContent='Escribe un enunciado.';return;}
+      if(!answ){customMsg.style.color='red';customMsg.textContent='Escribe la respuesta correcta.';return;}
+      if(ages.length===0){customMsg.style.color='red';customMsg.textContent='Selecciona al menos una edad.';return;}
+      ages.forEach(age=>{if(!customEquations[age])customEquations[age]=[];customEquations[age].push({equation:text,result:answ});});
+      customMsg.style.color='green';customMsg.textContent='¡Ecuación agregada!';
+      customEquationInput.value='';customAnswerInput.value='';ageMultiSelect.selectedIndex=-1;
+      setTimeout(()=>{customContainer.classList.remove('expanded');customContent.style.display='none';customMini.style.display='flex';customMsg.textContent='';},350);
+    });
+
+    generateEquation(level);
+  </script>
+</body>
+</html>
